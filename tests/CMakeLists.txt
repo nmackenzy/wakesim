@@ -1,0 +1,23 @@
+# headless
+file(GLOB CORE_TESTS CONFIGURE_DEPENDS core/*.cpp)
+add_executable(wakesim_tests_core ${CORE_TESTS})
+target_link_libraries(wakesim_tests_core PRIVATE wakesim_core Catch2::Catch2WithMain)
+wakesim_warnings(wakesim_tests_core)
+add_test(NAME core COMMAND wakesim_tests_core)
+
+# gpu, hidden window
+file(GLOB SIM_TESTS CONFIGURE_DEPENDS sim/*.cpp sim/*.h)
+if(SIM_TESTS)
+    add_executable(wakesim_tests_sim ${SIM_TESTS})
+    target_link_libraries(wakesim_tests_sim PRIVATE wakesim_core wakesim_sim_api wakesim_render glad glfw Catch2::Catch2)
+    if(TARGET wakesim_sim_gl)
+        target_link_libraries(wakesim_tests_sim PRIVATE wakesim_sim_gl)
+        target_compile_definitions(wakesim_tests_sim PRIVATE WAKESIM_HAVE_GL_SOLVER=1)
+    endif()
+    if(WAKESIM_HAVE_CUDA)
+        target_link_libraries(wakesim_tests_sim PRIVATE wakesim_sim_cuda)
+        target_compile_definitions(wakesim_tests_sim PRIVATE WAKESIM_HAVE_CUDA=1)
+    endif()
+    wakesim_warnings(wakesim_tests_sim)
+    add_test(NAME sim COMMAND wakesim_tests_sim)
+endif()

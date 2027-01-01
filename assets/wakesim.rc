@@ -1,0 +1,4 @@
+// glfw finds the icon by name
+GLFW_ICON ICON "wakesim.ico"
+// rt_manifest
+1 24 "wakesim.manifest"

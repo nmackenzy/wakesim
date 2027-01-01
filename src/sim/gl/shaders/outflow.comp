@@ -1,0 +1,11 @@
+// zero-gradient outflow
+void main() {
+    // 16x16 group as a run of rows
+    int y = int(gl_WorkGroupID.x) * 256 + int(gl_LocalInvocationIndex);
+    int nx = uGrid.x, ny = uGrid.y;
+    if (y >= ny) return;
+    int n = nx * ny;
+    int src = y * nx + nx - 2, dst = y * nx + nx - 1;
+    for (int i = 0; i < 9; ++i) fDst[i * n + dst] = fDst[i * n + src];
+    vel[dst] = vel[src];
+}

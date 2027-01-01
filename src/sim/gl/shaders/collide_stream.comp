@@ -1,0 +1,66 @@
+// pull streaming, smagorinsky bgk
+
+void writeEq(int cell, int n, float rho, vec2 u) {
+    for (int i = 0; i < 9; ++i) fDst[i * n + cell] = feq(i, rho, u);
+    vel[cell] = u;
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int nx = uGrid.x, ny = uGrid.y;
+    // filled by the outflow pass
+    if (p.x >= nx - 1 || p.y >= ny) return;
+    int n = nx * ny;
+    int cell = p.y * nx + p.x;
+
+    // solid
+    if (mask[cell] != 0u) { writeEq(cell, n, 1.0, vec2(0.0)); return; }
+
+    // free stream
+    if (p.x == 0 || p.y == 0 || p.y == ny - 1) { writeEq(cell, n, 1.0, vec2(uU, uKick)); return; }
+
+    // pull with bounce-back
+    float f[9];
+    for (int i = 0; i < 9; ++i) {
+        int sc = (p.y - CY[i]) * nx + (p.x - CX[i]);
+        f[i] = mask[sc] != 0u ? fSrc[OPP[i] * n + cell] : fSrc[i * n + sc];
+    }
+
+    precise float rho = 0.0;
+    precise vec2 m = vec2(0.0);
+    for (int i = 0; i < 9; ++i) {
+        rho += f[i];
+        m.x += f[i] * float(CX[i]);
+        m.y += f[i] * float(CY[i]);
+    }
+    precise vec2 u = vec2(divp(m.x, rho), divp(m.y, rho));
+
+    // stability guard
+    if (isnan(rho) || isinf(rho) || isnan(u.x) || isinf(u.x) || isnan(u.y) || isinf(u.y)) {
+        writeEq(cell, n, 1.0, vec2(0.0));
+        return;
+    }
+    rho = clamp(rho, 0.5, 2.0);
+    precise float us = sqrtp(u.x * u.x + u.y * u.y);
+    if (us > 0.3) u *= divp(0.3, us);
+
+    // effective relaxation time
+    float fe[9];
+    precise float pxx = 0.0, pxy = 0.0, pyy = 0.0;
+    for (int i = 0; i < 9; ++i) {
+        fe[i] = feq(i, rho, u);
+        precise float d = f[i] - fe[i];
+        pxx += float(CX[i] * CX[i]) * d;
+        pxy += float(CX[i] * CY[i]) * d;
+        pyy += float(CY[i] * CY[i]) * d;
+    }
+    precise float pi = sqrtp(pxx * pxx + 2.0 * pxy * pxy + pyy * pyy);
+    precise float tau = 0.5 * (uTau0 + sqrtp(uTau0 * uTau0 + divp(18.0 * 1.41421356 * uCs * uCs * pi, rho)));
+    precise float omega = divp(1.0, tau);
+
+    for (int i = 0; i < 9; ++i) {
+        precise float post = f[i] - omega * (f[i] - fe[i]);
+        fDst[i * n + cell] = post;
+    }
+    vel[cell] = u;
+}

@@ -1,0 +1,6 @@
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= uGrid.x || p.y >= uGrid.y) return;
+    int cell = p.y * uGrid.x + p.x;
+    outCells[cell] = vec4(vel[cell], dyeSrc[cell], float(mask[cell]));
+}

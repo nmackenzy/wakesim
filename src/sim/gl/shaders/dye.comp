@@ -1,0 +1,31 @@
+// semi-lagrangian dye
+
+float dyeAt(ivec2 c) {
+    c = clamp(c, ivec2(0), uGrid - 1);
+    return dyeSrc[c.y * uGrid.x + c.x];
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int nx = uGrid.x, ny = uGrid.y;
+    if (p.x >= nx || p.y >= ny) return;
+    int cell = p.y * nx + p.x;
+    if (mask[cell] != 0u) { dyeDst[cell] = 0.0; return; }
+    if (p.x == 0) {
+        // every other of 16 bands
+        int band = (p.y * 16) / ny;
+        dyeDst[cell] = (band & 1) == 1 ? 1.0 : 0.0;
+        return;
+    }
+    // bilinear backtrace
+    precise vec2 q = vec2(p) - vel[cell];
+    vec2 fl = floor(q);
+    ivec2 c0 = ivec2(fl);
+    precise vec2 t = q - fl;
+    float a = dyeAt(c0), b = dyeAt(c0 + ivec2(1, 0));
+    float c = dyeAt(c0 + ivec2(0, 1)), d = dyeAt(c0 + ivec2(1, 1));
+    precise float bottom = a + (b - a) * t.x;
+    precise float top = c + (d - c) * t.x;
+    precise float r = bottom + (top - bottom) * t.y;
+    dyeDst[cell] = r;
+}
